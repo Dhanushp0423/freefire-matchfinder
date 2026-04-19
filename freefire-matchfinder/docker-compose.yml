@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+
+  # ── MySQL Database ──────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: freefire_mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: freefire_db
+      MYSQL_ROOT_PASSWORD: Dhanush@0423
+      MYSQL_USER: freefire_user
+      MYSQL_PASSWORD: freefire_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - freefire_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Spring Boot Backend ─────────────────────────────
+  backend:
+    build: .
+    container_name: freefire_backend
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:mysql://mysql:3306/freefire_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      DATABASE_USERNAME: freefire_user
+      DATABASE_PASSWORD: freefire_pass
+      JWT_SECRET: your-very-long-secret-key-minimum-256-bits-long-here-replace-this
+      CORS_ORIGINS: http://localhost:3000,https://your-vercel-app.vercel.app
+      SPRING_PROFILES_ACTIVE: prod
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - freefire_net
+
+volumes:
+  mysql_data:
+  uploads_data:
+
+networks:
+  freefire_net:
+    driver: bridge
